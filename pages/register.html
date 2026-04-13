@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Register — ITM University Complaint Portal</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body class="auth-page">
+
+  <div class="auth-left">
+    <div class="auth-left-logo">
+      <div class="logo-box">ITM</div>
+      <div class="logo-text">
+        ITM University
+        <span>Complaint Management Portal</span>
+      </div>
+    </div>
+    <div class="auth-left-content">
+      <h2>Join the ITM Complaint Portal</h2>
+      <p>Register as a Student, Faculty, or Admin to start submitting and managing complaints across all university departments.</p>
+    </div>
+    <div class="auth-left-features">
+      <div class="auth-feature"><div class="auth-feature-dot"></div><p><strong>Students</strong>Raise complaints in Academic, Hostel, Library, IT, and more categories.</p></div>
+      <div class="auth-feature"><div class="auth-feature-dot"></div><p><strong>Faculty</strong>Report infrastructure or administrative concerns directly.</p></div>
+      <div class="auth-feature"><div class="auth-feature-dot"></div><p><strong>Admins</strong>Review and resolve complaints assigned to your department.</p></div>
+    </div>
+  </div>
+
+  <div class="auth-right">
+    <div class="auth-wrapper">
+
+      <div class="auth-mobile-brand">
+        <div class="logo-box">ITM</div>
+        <div class="logo-text">ITM University<span>Complaint Portal</span></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Create Account</h2>
+        <p class="card-subtitle">Fill in your details and select your role to get started.</p>
+
+        <div class="alert" id="alert"></div>
+
+        <!-- Role selector -->
+        <div class="form-group">
+          <label>Select Your Role</label>
+          <div class="role-grid" id="roleGrid">
+            <div class="role-card active" data-role="student">
+              <div class="role-icon"><svg viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></div>
+              <div class="role-label">Student</div>
+            </div>
+            <div class="role-card" data-role="faculty">
+              <div class="role-icon"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+              <div class="role-label">Faculty</div>
+            </div>
+            <div class="role-card" data-role="admin">
+              <div class="role-icon"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+              <div class="role-label">Admin</div>
+            </div>
+          </div>
+          <input type="hidden" id="selectedRole" value="student"/>
+        </div>
+
+        <div class="form-group">
+          <label for="name">Full Name</label>
+          <div class="input-wrap">
+            <span class="i-icon"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+            <input type="text" id="name" placeholder="e.g. Rahul Sharma" autocomplete="name"/>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <div class="input-wrap">
+            <span class="i-icon"><svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></span>
+            <input type="email" id="email" placeholder="you@itmu.edu.in" autocomplete="email"/>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="mobile">Mobile Number <span style="font-weight:400;text-transform:none;font-size:0.75rem;">(optional)</span></label>
+          <div class="input-wrap">
+            <span class="i-icon"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span>
+            <input type="tel" id="mobile" placeholder="+91 98765 43210"/>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <div class="input-wrap">
+            <span class="i-icon"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+            <input type="password" id="password" placeholder="At least 6 characters" autocomplete="new-password"/>
+            <button type="button" class="toggle-pass" id="togglePass" aria-label="Toggle password">
+              <svg id="eyeIcon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" id="registerBtn">
+          <span class="btn-text">Create Account</span>
+        </button>
+
+        <div class="form-footer">
+          Already registered? <a href="login.html" class="link">Sign in</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+  import { api, showAlert, setLoading, redirectIfLoggedIn } from "../js/api.js";
+
+  redirectIfLoggedIn();
+
+  // Role selection
+  document.querySelectorAll(".role-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      document.querySelectorAll(".role-card").forEach(c => c.classList.remove("active"));
+      card.classList.add("active");
+      document.getElementById("selectedRole").value = card.dataset.role;
+    });
+  });
+
+  // Toggle password
+  const passInput = document.getElementById("password");
+  const eyeIcon   = document.getElementById("eyeIcon");
+  document.getElementById("togglePass").addEventListener("click", () => {
+    const show = passInput.type === "password";
+    passInput.type = show ? "text" : "password";
+    eyeIcon.innerHTML = show
+      ? `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>`
+      : `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
+  });
+
+  const btn     = document.getElementById("registerBtn");
+  const alertEl = document.getElementById("alert");
+
+  btn.addEventListener("click", async () => {
+    const name     = document.getElementById("name").value.trim();
+    const email    = document.getElementById("email").value.trim();
+    const mobile   = document.getElementById("mobile").value.trim();
+    const password = passInput.value;
+    const role     = document.getElementById("selectedRole").value;
+
+    if (!name)               return showAlert(alertEl, "Please enter your full name.");
+    if (!email)              return showAlert(alertEl, "Please enter your email address.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showAlert(alertEl, "Invalid email format.");
+    if (!password)           return showAlert(alertEl, "Please enter a password.");
+    if (password.length < 6) return showAlert(alertEl, "Password must be at least 6 characters.");
+
+    setLoading(btn, true);
+    const { ok, data } = await api("/auth/register", {
+      body: { name, email, password, role, mobile: mobile || undefined },
+    });
+    setLoading(btn, false);
+
+    if (ok) {
+      sessionStorage.setItem("pendingEmail", email);
+      sessionStorage.setItem("otpPurpose", "verify");
+      window.location.href = "verify-otp.html";
+    } else {
+      showAlert(alertEl, data.message || "Registration failed. Please try again.");
+    }
+  });
+</script>
+</body>
+</html>

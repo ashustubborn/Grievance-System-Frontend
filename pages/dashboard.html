@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard — ITM University Complaint Portal</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<!-- ── Topbar ──────────────────────────────────────── -->
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html">
+    <div class="t-logo">ITM</div>
+    <div class="t-name">
+      ITM University
+      <span>Complaint Management Portal</span>
+    </div>
+  </a>
+  <div class="topbar-right">
+    <div class="user-badge">
+      <div class="user-avatar" id="uAvatar">?</div>
+      <div class="user-info">
+        <div class="uname" id="uName">Loading...</div>
+        <div class="urole" id="uRole">—</div>
+      </div>
+    </div>
+    <button class="logout-btn" id="logoutBtn">
+      <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      Logout
+    </button>
+  </div>
+</header>
+
+<!-- ── Layout ──────────────────────────────────────── -->
+<div class="layout">
+
+  <!-- Sidebar -->
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <!-- Main -->
+  <main class="main" id="main">
+    <div class="spinner"></div>
+  </main>
+
+</div>
+
+<!-- ── Modal overlay (shared) ─────────────────────── -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalInner"></div>
+</div>
+
+<script type="module">
+import {
+  getUser, getAccessToken, clearAuth,
+  authApi, complaintApi,
+  showAlert, setLoading, statusBadge, fmtDate, categoryIcon, initOtpInputs, ICONS,
+} from "../js/api.js";
+
+// ── Auth guard ─────────────────────────────────────────────
+if (!getAccessToken()) { window.location.href = "login.html"; }
+const user = getUser();
+if (!user) { clearAuth(); window.location.href = "login.html"; }
+
+// ── Topbar ─────────────────────────────────────────────────
+document.getElementById("uAvatar").textContent = user.name.charAt(0).toUpperCase();
+document.getElementById("uName").textContent   = user.name;
+document.getElementById("uRole").textContent   = user.role.charAt(0).toUpperCase() + user.role.slice(1);
+
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  await authApi("/logout");
+  clearAuth();
+  window.location.href = "login.html";
+});
+
+// ── Sidebar nav ────────────────────────────────────────────
+const sidebar = document.getElementById("sidebar");
+
+const studentNav = [
+  { icon: ICONS.home,      label: "Dashboard",       page: "home"  },
+  { icon: ICONS.plus,      label: "Raise Complaint", page: "raise" },
+  { icon: ICONS.clipboard, label: "My Complaints",   page: "my"    },
+];
+const adminNav = [
+  { icon: ICONS.home,    label: "Dashboard",     page: "home"  },
+  { icon: ICONS.inbox,   label: "All Complaints",page: "admin" },
+];
+
+const navItems = user.role === "admin" ? adminNav : studentNav;
+navItems.forEach(({ icon, label, page }) => {
+  const btn = document.createElement("button");
+  btn.className  = "nav-item";
+  btn.dataset.page = page;
+  btn.innerHTML  = `<span style="display:flex;align-items:center;width:17px;height:17px;">${icon}</span>${label}`;
+  btn.addEventListener("click", () => loadPage(page));
+  sidebar.appendChild(btn);
+});
+
+const setActive = (page) =>
+  document.querySelectorAll(".nav-item").forEach(b =>
+    b.classList.toggle("active", b.dataset.page === page)
+  );
+
+// ── Modal helpers ──────────────────────────────────────────
+const overlay = document.getElementById("modalOverlay");
+const mInner  = document.getElementById("modalInner");
+
+const openModal = (html) => {
+  mInner.innerHTML = html;
+  overlay.classList.add("open");
+};
+const closeModal = () => overlay.classList.remove("open");
+overlay.addEventListener("click", (e) => { if (e.target === overlay) closeModal(); });
+window.closeModal = closeModal;
+
+// ── Router ─────────────────────────────────────────────────
+const loadPage = (page) => {
+  setActive(page);
+  const pages = {
+    home:  user.role === "admin" ? renderAdminHome  : renderStudentHome,
+    raise: renderRaise,
+    my:    renderMyList,
+    admin: renderAdminList,
+  };
+  (pages[page] || renderStudentHome)();
+};
+
+// ══════════════════════════════════════════════════════════
+// STUDENT HOME
+// ══════════════════════════════════════════════════════════
+const renderStudentHome = async () => {
+  const main = document.getElementById("main");
+  main.innerHTML = `<div class="spinner"></div>`;
+
+  const { ok, data } = await complaintApi("/my", { method: "GET" });
+  const list     = ok ? data.data : [];
+  const total    = list.length;
+  const pending  = list.filter(c => c.status === "pending").length;
+  const inReview = list.filter(c => c.status === "in_review").length;
+  const resolved = list.filter(c => c.status === "resolved").length;
+
+  main.innerHTML = `
+    <div class="welcome-banner">
+      <div class="welcome-banner-text">
+        <h2>Welcome back, ${user.name.split(" ")[0]}</h2>
+        <p>ITM University Complaint Management Portal</p>
+        <span class="role-pill">Student</span>
+      </div>
+      <div class="banner-icon">
+        <svg viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card accent">
+        <div class="s-label">Total Complaints</div>
+        <div class="s-value">${total}</div>
+        <div class="s-sub">All time</div>
+      </div>
+      <div class="stat-card warn">
+        <div class="s-label">Pending</div>
+        <div class="s-value">${pending}</div>
+        <div class="s-sub">Awaiting review</div>
+      </div>
+      <div class="stat-card info">
+        <div class="s-label">In Review</div>
+        <div class="s-value">${inReview}</div>
+        <div class="s-sub">Being processed</div>
+      </div>
+      <div class="stat-card ok">
+        <div class="s-label">Resolved</div>
+        <div class="s-value">${resolved}</div>
+        <div class="s-sub">Completed</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:28px;">
+      <button class="btn btn-primary" style="width:auto;padding:10px 22px;" id="btnRaise">Raise New Complaint</button>
+      <button class="btn btn-ghost"   style="width:auto;padding:10px 22px;" id="btnMy">View My Complaints</button>
+    </div>
+
+    ${list.length > 0 ? `
+    <div class="table-card">
+      <div class="table-header"><h3>Recent Complaints</h3></div>
+      <table>
+        <thead><tr><th>#</th><th>Title</th><th>Category</th><th>Status</th><th>Date</th><th></th></tr></thead>
+        <tbody>
+          ${list.slice(0,5).map((c,i) => `
+            <tr>
+              <td class="cell-muted">${i+1}</td>
+              <td><div class="cell-name">${c.title}</div></td>
+              <td class="cell-muted">${c.category_name}</td>
+              <td>${statusBadge(c.status)}</td>
+              <td class="cell-muted">${fmtDate(c.created_at)}</td>
+              <td><button class="btn btn-ghost btn-sm" data-id="${c.id}" data-action="view-my">View</button></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>` : ""}
+  `;
+
+  document.getElementById("btnRaise")?.addEventListener("click", () => loadPage("raise"));
+  document.getElementById("btnMy")?.addEventListener("click",   () => loadPage("my"));
+  main.querySelectorAll("[data-action='view-my']").forEach(btn =>
+    btn.addEventListener("click", () => viewMyComplaint(btn.dataset.id))
+  );
+};
+
+// ══════════════════════════════════════════════════════════
+// ADMIN HOME
+// ══════════════════════════════════════════════════════════
+const renderAdminHome = async () => {
+  const main = document.getElementById("main");
+  main.innerHTML = `<div class="spinner"></div>`;
+
+  const { ok, data } = await complaintApi("/admin", { method: "GET" });
+  const list     = ok ? data.data : [];
+  const total    = list.length;
+  const pending  = list.filter(c => c.status === "pending").length;
+  const inReview = list.filter(c => c.status === "in_review").length;
+  const resolved = list.filter(c => c.status === "resolved").length;
+
+  main.innerHTML = `
+    <div class="welcome-banner">
+      <div class="welcome-banner-text">
+        <h2>Admin Panel — ${user.name.split(" ")[0]}</h2>
+        <p>ITM University Complaint Management Portal</p>
+        <span class="role-pill">Administrator</span>
+      </div>
+      <div class="banner-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card accent">
+        <div class="s-label">Total Assigned</div>
+        <div class="s-value">${total}</div>
+        <div class="s-sub">All complaints</div>
+      </div>
+      <div class="stat-card warn">
+        <div class="s-label">Pending</div>
+        <div class="s-value">${pending}</div>
+        <div class="s-sub">Needs action</div>
+      </div>
+      <div class="stat-card info">
+        <div class="s-label">In Review</div>
+        <div class="s-value">${inReview}</div>
+        <div class="s-sub">Being processed</div>
+      </div>
+      <div class="stat-card ok">
+        <div class="s-label">Resolved</div>
+        <div class="s-value">${resolved}</div>
+        <div class="s-sub">Completed</div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" style="width:auto;padding:10px 22px;margin-bottom:24px;" id="btnAdminList">View All Complaints</button>
+
+    ${pending > 0 ? `
+    <div class="table-card">
+      <div class="table-header"><h3>Pending Complaints</h3></div>
+      <table>
+        <thead><tr><th>#</th><th>Student</th><th>Title</th><th>Category</th><th>Date</th><th></th></tr></thead>
+        <tbody>
+          ${list.filter(c => c.status === "pending").slice(0,5).map((c,i) => `
+            <tr>
+              <td class="cell-muted">${i+1}</td>
+              <td><div class="cell-name">${c.student_name}</div><div class="cell-sub">${c.student_email}</div></td>
+              <td>${c.title}</td>
+              <td class="cell-muted">${c.category_name}</td>
+              <td class="cell-muted">${fmtDate(c.created_at)}</td>
+              <td><button class="btn btn-primary btn-sm" data-id="${c.id}" data-action="review">Review</button></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>` : `
+    <div class="table-card">
+      <div class="empty-state">
+        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        <p>No pending complaints. All caught up.</p>
+      </div>
+    </div>`}
+  `;
+
+  document.getElementById("btnAdminList")?.addEventListener("click", () => loadPage("admin"));
+  main.querySelectorAll("[data-action='review']").forEach(btn =>
+    btn.addEventListener("click", () => openStatusModal(btn.dataset.id))
+  );
+};
+
+// ══════════════════════════════════════════════════════════
+// RAISE COMPLAINT
+// ══════════════════════════════════════════════════════════
+const renderRaise = async () => {
+  const main = document.getElementById("main");
+  main.innerHTML = `<div class="spinner"></div>`;
+
+  const { ok, data } = await complaintApi("/categories", { method: "GET" });
+  if (!ok) { main.innerHTML = `<p style="color:var(--danger)">Failed to load categories.</p>`; return; }
+
+  const categories = data.data;
+  let selectedCat  = null;
+
+  main.innerHTML = `
+    <div class="page-header">
+      <h2>Raise a Complaint</h2>
+      <p>Select a category and provide clear details about your issue.</p>
+    </div>
+
+    <div style="max-width:680px;">
+      <div class="table-card" style="padding:24px 24px 20px;">
+
+        <div class="alert" id="raiseAlert"></div>
+
+        <div class="form-group">
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--text-muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px;">Select Category</label>
+          <div class="category-grid" id="catGrid">
+            ${categories.map(c => `
+              <div class="cat-card" data-id="${c.id}">
+                <div class="cat-icon">${categoryIcon(c.name)}</div>
+                <div class="cat-name">${c.name}</div>
+                <div class="cat-desc">${c.description || ""}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="cTitle" style="display:block;font-size:0.78rem;font-weight:600;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">Complaint Title</label>
+          <div class="input-wrap">
+            <span class="i-icon"><svg viewBox="0 0 24 24"><line x1="17" y1="10" x2="3" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="17" y1="18" x2="3" y2="18"/></svg></span>
+            <input type="text" id="cTitle" placeholder="Brief summary of your issue (min. 5 characters)"/>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="cDesc" style="display:block;font-size:0.78rem;font-weight:600;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">Description</label>
+          <div class="input-wrap">
+            <span class="i-icon" style="top:14px;"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+            <textarea id="cDesc" placeholder="Provide detailed information about your complaint (min. 10 characters)..."></textarea>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" id="submitBtn">
+          <span class="btn-text">Submit Complaint</span>
+        </button>
+
+      </div>
+    </div>
+  `;
+
+  document.querySelectorAll(".cat-card").forEach(card => {
+    card.addEventListener("click", () => {
+      document.querySelectorAll(".cat-card").forEach(c => c.classList.remove("active"));
+      card.classList.add("active");
+      selectedCat = card.dataset.id;
+    });
+  });
+
+  document.getElementById("submitBtn").addEventListener("click", async () => {
+    const alertEl    = document.getElementById("raiseAlert");
+    const title      = document.getElementById("cTitle").value.trim();
+    const description = document.getElementById("cDesc").value.trim();
+    const btn        = document.getElementById("submitBtn");
+
+    if (!selectedCat)              return showAlert(alertEl, "Please select a complaint category.");
+    if (!title)                    return showAlert(alertEl, "Please enter a complaint title.");
+    if (title.length < 5)          return showAlert(alertEl, "Title must be at least 5 characters.");
+    if (!description)              return showAlert(alertEl, "Please describe your issue.");
+    if (description.length < 10)   return showAlert(alertEl, "Description must be at least 10 characters.");
+
+    setLoading(btn, true);
+    const { ok, data: res } = await complaintApi("/", {
+      method: "POST",
+      body: { category_id: parseInt(selectedCat), title, description },
+    });
+    setLoading(btn, false);
+
+    if (ok) {
+      showAlert(alertEl, "Complaint submitted successfully. Redirecting...", "success");
+      setTimeout(() => loadPage("my"), 1400);
+    } else {
+      showAlert(alertEl, res.message || "Failed to submit. Please try again.");
+    }
+  });
+};
+
+// ══════════════════════════════════════════════════════════
+// MY COMPLAINTS (student)
+// ══════════════════════════════════════════════════════════
+const renderMyList = async () => {
+  const main = document.getElementById("main");
+  main.innerHTML = `<div class="spinner"></div>`;
+
+  const { ok, data } = await complaintApi("/my", { method: "GET" });
+  if (!ok) { main.innerHTML = `<p style="color:var(--danger)">Failed to load complaints.</p>`; return; }
+
+  const list = data.data;
+
+  main.innerHTML = `
+    <div class="page-header">
+      <h2>My Complaints</h2>
+      <p>Track the status of all complaints you have submitted.</p>
+    </div>
+    <div class="table-card">
+      <div class="table-header">
+        <h3>All Complaints (${list.length})</h3>
+        <div class="table-search">
+          <select id="filterStatus">
+            <option value="">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="in_review">In Review</option>
+            <option value="resolved">Resolved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <button class="btn btn-primary btn-sm" id="btnNewComplaint">New Complaint</button>
+        </div>
+      </div>
+      ${list.length === 0
+        ? `<div class="empty-state">
+             <svg viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+             <p>You have not raised any complaints yet.</p>
+           </div>`
+        : `<table>
+             <thead>
+               <tr><th>#</th><th>Title</th><th>Category</th><th>Status</th><th>Date</th><th>Action</th></tr>
+             </thead>
+             <tbody id="myTbody">
+               ${renderMyRows(list)}
+             </tbody>
+           </table>`
+      }
+    </div>
+  `;
+
+  document.getElementById("btnNewComplaint")?.addEventListener("click", () => loadPage("raise"));
+
+  document.getElementById("filterStatus")?.addEventListener("change", (e) => {
+    const val = e.target.value;
+    const filtered = val ? list.filter(c => c.status === val) : list;
+    const tbody = document.getElementById("myTbody");
+    if (tbody) tbody.innerHTML = renderMyRows(filtered);
+    attachMyViewBtns();
+  });
+  attachMyViewBtns();
+};
+
+const renderMyRows = (list) =>
+  list.map((c, i) => `
+    <tr>
+      <td class="cell-muted">${i+1}</td>
+      <td><div class="cell-name" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.title}</div></td>
+      <td class="cell-muted">${c.category_name}</td>
+      <td>${statusBadge(c.status)}</td>
+      <td class="cell-muted">${fmtDate(c.created_at)}</td>
+      <td><button class="btn btn-ghost btn-sm" data-id="${c.id}" data-action="view-my">View</button></td>
+    </tr>
+  `).join("");
+
+const attachMyViewBtns = () => {
+  document.querySelectorAll("[data-action='view-my']").forEach(btn =>
+    btn.addEventListener("click", () => viewMyComplaint(btn.dataset.id))
+  );
+};
+
+const viewMyComplaint = async (id) => {
+  const { ok, data } = await complaintApi(`/my/${id}`, { method: "GET" });
+  if (!ok) return;
+  const c = data.data;
+
+  openModal(`
+    <div class="modal-header">
+      <h3>Complaint #${c.id}</h3>
+      <button class="modal-close" onclick="closeModal()">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="detail-row"><span class="d-label">Category</span><span class="d-val">${c.category_name}</span></div>
+    <div class="detail-row"><span class="d-label">Submitted</span><span class="d-val">${fmtDate(c.created_at)}</span></div>
+    <div class="detail-row"><span class="d-label">Status</span><span class="d-val">${statusBadge(c.status)}</span></div>
+    ${c.reviewed_by_name ? `<div class="detail-row"><span class="d-label">Reviewed By</span><span class="d-val">${c.reviewed_by_name}</span></div>` : ""}
+
+    <div class="detail-sep"></div>
+
+    <p style="font-weight:700;font-size:0.95rem;margin-bottom:8px;">${c.title}</p>
+    <p style="font-size:0.85rem;color:var(--text-muted);line-height:1.7;">${c.description}</p>
+
+    ${c.admin_remark ? `
+      <div class="detail-sep"></div>
+      <div class="remark-box">
+        <div class="rb-label">Admin Remark</div>
+        <p>${c.admin_remark}</p>
+      </div>
+    ` : ""}
+  `);
+};
+
+// ══════════════════════════════════════════════════════════
+// ADMIN COMPLAINT LIST
+// ══════════════════════════════════════════════════════════
+const renderAdminList = async () => {
+  const main = document.getElementById("main");
+  main.innerHTML = `<div class="spinner"></div>`;
+
+  const { ok, data } = await complaintApi("/admin", { method: "GET" });
+  if (!ok) { main.innerHTML = `<p style="color:var(--danger)">Failed to load complaints.</p>`; return; }
+
+  const list = data.data;
+
+  main.innerHTML = `
+    <div class="page-header">
+      <h2>Complaints</h2>
+      <p>Review and update the status of complaints assigned to you.</p>
+    </div>
+    <div class="table-card">
+      <div class="table-header">
+        <h3>Assigned Complaints (${list.length})</h3>
+        <div class="table-search">
+          <input type="text" id="searchInput" placeholder="Search by student or title..."/>
+          <select id="filterStatus">
+            <option value="">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="in_review">In Review</option>
+            <option value="resolved">Resolved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </div>
+      </div>
+      ${list.length === 0
+        ? `<div class="empty-state">
+             <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+             <p>No complaints assigned to you at this time.</p>
+           </div>`
+        : `<table>
+             <thead>
+               <tr><th>#</th><th>Student</th><th>Title</th><th>Category</th><th>Status</th><th>Date</th><th>Action</th></tr>
+             </thead>
+             <tbody id="adminTbody">
+               ${renderAdminRows(list)}
+             </tbody>
+           </table>`
+      }
+    </div>
+  `;
+
+  // Search + filter
+  const filterAndRender = () => {
+    const q      = document.getElementById("searchInput")?.value.toLowerCase() || "";
+    const status = document.getElementById("filterStatus")?.value || "";
+    const filtered = list.filter(c => {
+      const matchQ = !q || c.student_name?.toLowerCase().includes(q) || c.title?.toLowerCase().includes(q);
+      const matchS = !status || c.status === status;
+      return matchQ && matchS;
+    });
+    const tbody = document.getElementById("adminTbody");
+    if (tbody) { tbody.innerHTML = renderAdminRows(filtered); attachReviewBtns(); }
+  };
+
+  document.getElementById("searchInput")?.addEventListener("input", filterAndRender);
+  document.getElementById("filterStatus")?.addEventListener("change", filterAndRender);
+  attachReviewBtns();
+};
+
+const renderAdminRows = (list) =>
+  list.map((c, i) => `
+    <tr>
+      <td class="cell-muted">${i+1}</td>
+      <td>
+        <div class="cell-name">${c.student_name}</div>
+        <div class="cell-sub">${c.student_email}</div>
+      </td>
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.title}</td>
+      <td class="cell-muted">${c.category_name}</td>
+      <td>${statusBadge(c.status)}</td>
+      <td class="cell-muted">${fmtDate(c.created_at)}</td>
+      <td><button class="btn btn-primary btn-sm" data-id="${c.id}" data-action="review">Review</button></td>
+    </tr>
+  `).join("");
+
+const attachReviewBtns = () => {
+  document.querySelectorAll("[data-action='review']").forEach(btn =>
+    btn.addEventListener("click", () => openStatusModal(btn.dataset.id))
+  );
+};
+
+// ── Status update modal ────────────────────────────────────
+const openStatusModal = async (id) => {
+  const { ok, data } = await complaintApi(`/admin/${id}`, { method: "GET" });
+  if (!ok) return;
+  const c = data.data;
+
+  let selected = c.status;
+
+  const statuses = [
+    { val: "pending",   label: "Pending",   color: "var(--warning)" },
+    { val: "in_review", label: "In Review", color: "var(--info)"    },
+    { val: "resolved",  label: "Resolved",  color: "var(--success)" },
+    { val: "rejected",  label: "Rejected",  color: "var(--danger)"  },
+  ];
+
+  openModal(`
+    <div class="modal-header">
+      <h3>Review Complaint #${c.id}</h3>
+      <button class="modal-close" onclick="closeModal()">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="detail-row"><span class="d-label">Student</span><span class="d-val">${c.student_name}</span></div>
+    <div class="detail-row"><span class="d-label">Email</span><span class="d-val">${c.student_email}</span></div>
+    <div class="detail-row"><span class="d-label">Category</span><span class="d-val">${c.category_name}</span></div>
+    <div class="detail-row"><span class="d-label">Submitted</span><span class="d-val">${fmtDate(c.created_at)}</span></div>
+    <div class="detail-sep"></div>
+
+    <p style="font-weight:700;font-size:0.93rem;margin-bottom:8px;">${c.title}</p>
+    <p style="font-size:0.85rem;color:var(--text-muted);line-height:1.7;background:var(--bg);padding:12px;border-radius:8px;margin-bottom:18px;">${c.description}</p>
+
+    <p style="font-size:0.78rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;">Update Status</p>
+    <div class="status-grid" id="statusGrid">
+      ${statuses.map(s => `
+        <div class="status-opt ${selected === s.val ? `sel-${s.val}` : ""}"
+             data-val="${s.val}" style="cursor:pointer;">
+          <div class="so-dot" style="background:${s.color};"></div>
+          <div class="so-label">${s.label}</div>
+        </div>
+      `).join("")}
+    </div>
+
+    <div class="form-group" style="margin-bottom:18px;">
+      <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">Admin Remark <span style="font-weight:400;text-transform:none;">(optional)</span></label>
+      <div class="input-wrap">
+        <span class="i-icon" style="top:14px;"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+        <textarea id="remarkInput" placeholder="Add a note or explanation for the student...">${c.admin_remark || ""}</textarea>
+      </div>
+    </div>
+
+    <div class="alert" id="modalAlert"></div>
+    <button class="btn btn-primary" id="saveBtn">
+      <span class="btn-text">Save Changes</span>
+    </button>
+  `);
+
+  // Status option click
+  document.querySelectorAll(".status-opt").forEach(opt => {
+    opt.addEventListener("click", () => {
+      document.querySelectorAll(".status-opt").forEach(o => {
+        o.className = "status-opt";
+      });
+      selected = opt.dataset.val;
+      opt.classList.add(`sel-${selected}`);
+    });
+  });
+
+  document.getElementById("saveBtn").addEventListener("click", async () => {
+    const btn      = document.getElementById("saveBtn");
+    const alertEl  = document.getElementById("modalAlert");
+    const remark   = document.getElementById("remarkInput").value.trim();
+
+    setLoading(btn, true);
+    const { ok, data: res } = await complaintApi(`/admin/${id}/status`, {
+      method: "PATCH",
+      body: { status: selected, admin_remark: remark || null },
+    });
+    setLoading(btn, false);
+
+    if (ok) {
+      showAlert(alertEl, "Status updated successfully.", "success");
+      setTimeout(() => { closeModal(); renderAdminList(); }, 1000);
+    } else {
+      showAlert(alertEl, res.message || "Failed to update status.");
+    }
+  });
+};
+
+// ── Init ───────────────────────────────────────────────────
+loadPage("home");
+</script>
+
+</body>
+</html>

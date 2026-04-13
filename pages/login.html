@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login — ITM University Complaint Portal</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body class="auth-page">
+
+  <!-- Left branding panel -->
+  <div class="auth-left">
+    <div class="auth-left-logo">
+      <div class="logo-box">ITM</div>
+      <div class="logo-text">
+        ITM University
+        <span>Complaint Management Portal</span>
+      </div>
+    </div>
+
+    <div class="auth-left-content">
+      <h2>Resolve Issues Faster, Together</h2>
+      <p>The official portal to raise, track, and resolve complaints across all departments of ITM University, Gwalior.</p>
+    </div>
+
+    <div class="auth-left-features">
+      <div class="auth-feature">
+        <div class="auth-feature-dot"></div>
+        <p><strong>Submit Complaints</strong>Select from 8 categories and describe your issue clearly.</p>
+      </div>
+      <div class="auth-feature">
+        <div class="auth-feature-dot"></div>
+        <p><strong>Real-time Status</strong>Track your complaint from Pending to Resolved instantly.</p>
+      </div>
+      <div class="auth-feature">
+        <div class="auth-feature-dot"></div>
+        <p><strong>Admin Response</strong>Receive remarks and updates directly from the concerned admin.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right form panel -->
+  <div class="auth-right">
+    <div class="auth-wrapper">
+
+      <div class="auth-mobile-brand">
+        <div class="logo-box">ITM</div>
+        <div class="logo-text">
+          ITM University
+          <span>Complaint Portal</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Sign In</h2>
+        <p class="card-subtitle">Enter your registered email and password to continue.</p>
+
+        <div class="alert" id="alert"></div>
+
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <div class="input-wrap">
+            <span class="i-icon"><svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></span>
+            <input type="email" id="email" placeholder="you@itmu.edu.in" autocomplete="email"/>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <div class="input-wrap">
+            <span class="i-icon"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+            <input type="password" id="password" placeholder="Your password" autocomplete="current-password"/>
+            <button type="button" class="toggle-pass" id="togglePass" aria-label="Toggle password">
+              <svg id="eyeIcon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div style="text-align:right;margin-bottom:20px;margin-top:-8px;">
+          <a href="forgot-password.html" class="link" style="font-size:0.82rem;font-weight:500;">Forgot password?</a>
+        </div>
+
+        <button class="btn btn-primary" id="loginBtn">
+          <span class="btn-text">Sign In</span>
+        </button>
+
+        <div class="divider">or</div>
+
+        <div class="form-footer">
+          Don't have an account? <a href="register.html" class="link">Register here</a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+<script type="module">
+  import { api, showAlert, setLoading, saveTokens, saveUser, redirectIfLoggedIn } from "../js/api.js";
+
+  redirectIfLoggedIn();
+
+  // Toggle password
+  const passInput = document.getElementById("password");
+  const eyeIcon   = document.getElementById("eyeIcon");
+  document.getElementById("togglePass").addEventListener("click", () => {
+    const show = passInput.type === "password";
+    passInput.type = show ? "text" : "password";
+    eyeIcon.innerHTML = show
+      ? `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>`
+      : `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
+  });
+
+  // Enter key
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter") loginBtn.click(); });
+
+  const loginBtn = document.getElementById("loginBtn");
+  const alertEl  = document.getElementById("alert");
+
+  loginBtn.addEventListener("click", async () => {
+    const email    = document.getElementById("email").value.trim();
+    const password = passInput.value;
+
+    if (!email)    return showAlert(alertEl, "Please enter your email address.");
+    if (!password) return showAlert(alertEl, "Please enter your password.");
+
+    setLoading(loginBtn, true);
+    const { ok, data } = await api("/auth/login", { body: { email, password } });
+    setLoading(loginBtn, false);
+
+    if (ok) {
+      saveTokens(data.data.accessToken, data.data.refreshToken);
+      saveUser(data.data.user);
+      window.location.href = "dashboard.html";
+    } else {
+      showAlert(alertEl, data.message || "Login failed. Please check your credentials.");
+    }
+  });
+</script>
+</body>
+</html>
